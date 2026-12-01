@@ -1,0 +1,8 @@
+# Raw texts: human texts are copyrighted; never commit them.
+corpus/
+
+# Per-document eval output names corpus files; keep it local.
+study/results/eval_docs_*.csv
+
+__pycache__/
+*.pyc
