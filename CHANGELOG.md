@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Rewrite test
+
+- First end-to-end test of rewrite mode: 10 AI texts (2 per genre, all three models), each rewritten by the skill in a fresh session with the request "خلّي هالنص يبين مكتوب بإيد إنسان". New `study/rewrite_eval.py` compares before and after.
+- Mean per text: phrase flags 2.6 → 0.2, rhythm flags 0.8 → 0.3, sentence-length variation 0.36 → 0.41 (human 0.50), sentence length 25 → 26 words (human 32), length 718 → 605 words. No rewrite added a number or a Latin-script word that was not in the original; every rewrite listed unsourced claims under missing information.
+- Gap: sentences over 40 words stay at 14% after the rewrite, against 25% in human text.
+
 ## 0.4.0 (2026-12-02)
 
 Rhythm beats word lists.
