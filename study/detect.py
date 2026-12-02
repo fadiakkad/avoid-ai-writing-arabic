@@ -5,8 +5,10 @@
     cat draft.txt  | python study/detect.py          (macOS / Linux)
     python study/detect.py draft.txt --json
 
-Uses study/patterns/msa.tsv and the counting rules in
-references/varieties/msa/phrases.md:
+Severity follows SKILL.md: P0 critical (حرجة), P1 high (عالية), P2 medium (متوسطة).
+P0 checks are the fixed-rule tool fingerprints and chatbot residue from
+references/core.md (core-01, 02, 03, 06, 07). The rest uses study/patterns/msa.tsv
+and the counting rules in references/varieties/msa/phrases.md:
   1A  every match
   2   only when a paragraph has 2+ tier-2 matches
   3   a word at max(3, floor(words * 0.03)) uses or more
@@ -32,7 +34,33 @@ from common import NON_WORD, PARAGRAPH_SPLIT, ROOT, TASHKEEL, TATWEEL, load_patt
 
 PATTERNS = ROOT / "study" / "patterns" / "msa.tsv"
 PHRASES = ROOT / "references" / "varieties" / "msa" / "phrases.md"
-TIER_NAME = {"1A": "علامة", "2": "عنقود", "3": "كثافة", "3P": "تكرار", "1B": "وضوح"}
+TIER_NAME = {"1A": "علامة", "2": "تكدّس", "3": "إفراط", "3P": "تكرار", "1B": "وضوح"}
+# Severity follows SKILL.md: P0 critical, P1 high, P2 medium. Clarity edits are listed apart.
+TIER_SEVERITY = {"1A": "P1", "2": "P2", "3": "P2", "3P": "P2", "1B": "-"}
+SEVERITY_NAME = {"P0": "حرجة", "P1": "عالية", "P2": "متوسطة", "-": "وضوح"}
+
+# P0 tool fingerprints and chatbot residue from references/core.md that a fixed rule can catch.
+# Run on the original paragraph text. (id, name, regex, suggestion)
+CORE_P0 = [
+    ("core-06", "افتتاحية محادثة",
+     re.compile(r"^\s*(?:(?:بالتأكيد|بالطبع|بكل سرور|طبعاً|طبعا|أكيد|سؤال رائع|يسعدني)[^\n]{0,40}(?:!|إليك|إليكم)"
+                r"[^\n]{0,60}|إليك(?:م)? (?:\S+ ){0,6}\S*:\s*$)"),
+     "احذف السطر كله"),
+    ("core-07", "خاتمة خدمية",
+     re.compile(r"(?:آمل|أتمنى) أن يكون (?:هذا|ذلك) مفيد\S*|لا تتردد(?:ي)? في (?:التواصل|السؤال|طرح)[^.!؟\n]{0,30}"
+                r"|هل (?:تريد|ترغب|تود|تودّ) (?:أن|مني أن) (?:أكتب|أضيف|أعدّل|أعدل|أقدّم|أقدم)[^؟\n]{0,40}؟?"),
+     "احذف"),
+    ("core-02", "إفصاح النموذج",
+     re.compile(r"بصفتي (?:نموذج|مساعد|ذكاء)\S*(?: \S+){0,2}|كنموذج (?:لغوي|ذكاء)\S*|لا أملك (?:آراء|رأياً|رأيا|مشاعر)"
+                r"|(?:حسب|وفق) آخر تحديث (?:لمعلوماتي|لبياناتي)|لا أستطيع تصفح الإنترنت"),
+     "احذف العبارة"),
+    ("core-01", "عبارة بديلة",
+     re.compile(r"\[(?=[^\]\n]*[؀-ۿ])[^\]\n]{2,40}\]|\bX{3,}\b"),
+     "لا تخترع قيمة؛ اطلب المعلومة من الكاتب"),
+    ("core-03", "بقايا استشهاد",
+     re.compile(r"【[^】\n]{0,40}】|oaicite\S*|contentReference\S*|utm_source=(?:chatgpt|openai|copilot|gemini|perplexity)\S*"),
+     "احذف العلامة أو ضع مرجعاً حقيقياً"),
+]
 
 
 def suggestions(md: Path) -> dict[str, str]:
@@ -67,6 +95,12 @@ def detect(text: str) -> dict:
     pats = load_patterns(PATTERNS)
     sugg = suggestions(PHRASES)
     paras = [p for p in PARAGRAPH_SPLIT.split(text) if p.strip()]
+    core_flags = []
+    for n, para in enumerate(paras, 1):
+        for cid, name, rx, fix in CORE_P0:
+            for m in rx.finditer(para):
+                core_flags.append({"severity": "P0", "level": SEVERITY_NAME["P0"], "tier": cid, "kind": name,
+                                   "paragraph": n, "text": m.group(0).strip(" ،,.؛"), "pattern": cid, "suggestion": fix})
     words = 0
     hits = defaultdict(list)            # pattern -> [(paragraph no., surface)]
     cluster = []                        # (pattern, para, surface) for tier 2 in qualifying paragraphs
@@ -104,11 +138,20 @@ def detect(text: str) -> dict:
         flags += [(p, hs[0][0], hs[0][1]) for p, hs in t3p.items()]
     clarity = [(p, n, s) for p, hs in hits.items() if p.tier == "1B" for n, s in hs]
     order = {"1A": 0, "2": 1, "3": 2, "3P": 3, "1B": 4}
-    row = lambda f: {"tier": f[0].tier, "kind": TIER_NAME[f[0].tier], "paragraph": f[1], "text": f[2],
-                     "pattern": f[0].label, "suggestion": sugg.get(f[0].label, "")}
+    def row(f):
+        sev = TIER_SEVERITY[f[0].tier]
+        return {"severity": sev, "level": SEVERITY_NAME[sev], "tier": f[0].tier, "kind": TIER_NAME[f[0].tier],
+                "paragraph": f[1], "text": f[2], "pattern": f[0].label, "suggestion": sugg.get(f[0].label, "")}
     return {"words": words,
-            "flags": [row(f) for f in sorted(flags, key=lambda f: (order[f[0].tier], f[1]))],
+            "flags": core_flags + [row(f) for f in sorted(flags, key=lambda f: (order[f[0].tier], f[1]))],
             "clarity": [row(f) for f in sorted(clarity, key=lambda f: f[1])]}
+
+
+def summary(res: dict) -> str:
+    n = len(res["flags"])
+    parts = [f"{sum(1 for f in res['flags'] if f['severity'] == s)} {SEVERITY_NAME[s]}" for s in ("P0", "P1", "P2")]
+    parts = [p for p in parts if not p.startswith("0 ")]
+    return f"{n} إشارات في {res['words']} كلمة" + (": " + " · ".join(parts) if parts else "")
 
 
 def main() -> None:
@@ -123,13 +166,13 @@ def main() -> None:
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return
-    print(f"{len(res['flags'])} إشارات في {res['words']} كلمة\n")
+    print(summary(res) + "\n")
     for f in res["flags"]:
-        print(f"  [{f['kind']}] {f['text']}  ←  {f['suggestion']}")
+        print(f"  [{f['level']} · {f['kind']}] {f['text']}  ←  {f['suggestion']}")
     if res["clarity"]:
         print(f"\nوضوح (ليس دليلاً): {len(res['clarity'])}")
         for f in res["clarity"]:
-            print(f"  [{f['kind']}] {f['text']}  ←  {f['suggestion']}")
+            print(f"  [{f['level']}] {f['text']}  ←  {f['suggestion']}")
     print("\nإشارات لا أدلة. لا نسبة احتمال.")
 
 

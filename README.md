@@ -2,7 +2,7 @@
 
 **English:** An Arabic adaptation of [conorbronsdon/avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing). It is an agent skill that audits and rewrites Arabic text to remove AI writing patterns. It currently covers Modern Standard Arabic (MSA); dialects are planned. Unlike a translation of the English rules, its MSA phrase tables were checked against a corpus of pre-2022 human Arabic texts and texts from three models on the same topics. The sample is small and the results are preliminary. Findings are signals, not proof of authorship.
 
-<p align="center"><img src="assets/demo.svg" alt="أداة الفحص تعلّم 9 عبارات في فقرة عربية مكتوبة بالذكاء الاصطناعي، مع البديل لكل عبارة" width="900"></p>
+<p align="center"><img src="assets/demo.svg" alt="أداة الفحص تعلّم 10 عبارات، مرتبة حسب الخطورة، في فقرة مكتوبة بالذكاء الاصطناعي مع البديل لكل عبارة، ثم لا تجد شيئاً في النسخة المعاد كتابتها" width="900"></p>
 
 <div dir="rtl">
 
@@ -92,7 +92,7 @@ git clone https://github.com/fadiakkad/avoid-ai-writing-arabic ~/.claude/skills/
 
 ## أداة الفحص من سطر الأوامر
 
-الصورة في أعلى الصفحة ناتج حقيقي لهذه الأداة. تعلّم عبارات الجداول وتعطي البديل لكل عبارة، وتحتاج Python 3.9 أو أحدث دون أي حزمة إضافية.
+الصورة في أعلى الصفحة ناتج حقيقي لهذه الأداة على نصّي "قبل" و"بعد" في [المثال السريع](#مثال-سريع). تعلّم عبارات الجداول وتعطي البديل لكل عبارة، وتحتاج Python 3.9 أو أحدث دون أي حزمة إضافية.
 
 </div>
 <div dir="ltr">
@@ -105,7 +105,25 @@ python study/detect.py draft.txt --json
 </div>
 <div dir="rtl">
 
-- تغطي **جداول العبارات فقط**. المهارة نفسها تفحص أكثر من ذلك: الافتتاحيات، والخواتيم، والبنية، والسياق.
+**الخطورة** (كما في `SKILL.md`):
+
+| الخطورة | المعنى | مثال |
+|---|---|---|
+| **حرجة** (P0) | بقايا أداة أو محادثة في نص منشور، تكفي مرة واحدة | بالتأكيد! إليك...، بصفتي نموذج ذكاء اصطناعي، [اسم الشركة] |
+| **عالية** (P1) | كليشيه واضح يلاحظه القارئ فوراً | في عالمنا المتسارع، وفي الختام |
+| **متوسطة** (P2) | عبارات عادية وحدها، تثقل النص حين تتكدّس أو تتكرر | غير أن + وفي المقابل في الفقرة نفسها |
+| **وضوح** | تعديل يجعل الجملة أوضح، **وليس** دليلاً على الذكاء الاصطناعي | تم + مصدر، قام بـ |
+
+**نوع القاعدة** (العمود الثاني):
+
+| النوع | متى يُعلَّم |
+|---|---|
+| **علامة** | ولو ظهر مرة واحدة |
+| **تكدّس** | إن اجتمع اثنان أو أكثر من هذا النوع في الفقرة نفسها |
+| **إفراط** | إن تكررت الكلمة كثيراً في النص |
+| **تكرار** | إن تكررت عبارة الربط مرتين، أو اجتمعت ثلاث مختلفة منها |
+
+- تغطي جداول العبارات، و5 أنماط حرجة من `core.md` تُلتقط بقاعدة ثابتة (core-01 و02 و03 و06 و07). المهارة نفسها تفحص أكثر من ذلك: البنية، والإيقاع، والسياق.
 - لا تعطي درجة ولا نسبة احتمال.
 - لإعادة رسم الصورة بعد تعديل الجداول: `python assets/make_demo_svg.py`.
 
