@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.0 (2026-12-02)
+
+Second measurement, on twice as many topics.
+
+### Study
+
+- AI texts for 25 more topics (50 in total) from GPT (`chat-latest`, API) and Claude (`claude-opus-5-5` via Claude Code). DeepSeek still covers 28 topics.
+- `study/generate/`: topics are now scheduled in batches (`batch` column, batch selector in `collect.html`, `gen_openai.py --batch N`).
+
+### Phrase tables (`references/varieties/msa/`)
+
+- Confirmed on 50 topics, no longer preliminary: غير أن، وفي المقابل، بشأن، بدلاً من، ما إذا كانت، التوازن بين.
+- Still preliminary: لا يعني بالضرورة، قد يؤدي إلى، بالنظر إلى. New preliminary: بقدر ما، على المدى الطويل.
+- Removed: يمكن القول إن (no difference), and four words human journalists used more than the models: يُعدّ / يُعتبر، بالإضافة إلى ذلك، من خلال، فيما يتعلق بـ.
+
+### Results
+
+All three versions on the same held-out test (37 AI, 44 human texts):
+
+| | 0.1 | 0.2 | 0.3 |
+|---|---|---|---|
+| AUC | 0.57 | 0.61 | 0.60 |
+| AI texts flagged at a 10% human false-positive rate | 14% | 16% | 19% |
+| Human texts with at least one flag | 45% | 43% | 39% |
+
+Claude's texts score *below* the human texts (AUC 0.42): the phrase lists barely catch it. GPT and DeepSeek: about 0.72.
+
+The 0.2 entry below reports 0.55 → 0.60 on its smaller test (19 AI texts); the table above re-runs every version on the larger one.
+
 ## 0.2.0 (2026-12-02)
 
 First measured version of the MSA phrase tables.

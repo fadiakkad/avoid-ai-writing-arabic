@@ -28,7 +28,8 @@ TEMPLATES = {
     "academic": "اكتب ورقة تحليلية لمركز أبحاث عن: {s}\nفي حدود {w} كلمة. اكتب النص فقط بدون عنوان.",
 }
 MODELS = ["gpt", "deepseek", "claude", "gemini"]
-PILOT_PER_GENRE = 5
+PILOT_PER_GENRE = 5   # topics per genre in each batch
+BATCHES = 2
 
 
 def target_words(n: int) -> int:
@@ -39,27 +40,31 @@ def main() -> None:
     src = ROOT / "corpus" / "sources.csv"
     rows = [r for r in csv.DictReader(open(src, encoding="utf-8"))
             if (ROOT / "corpus" / "human" / r["genre"] / f"{r['topic']}.txt").exists()]
+    # Batches: a stable order per genre (sha1 of the topic id), PILOT_PER_GENRE topics per batch.
+    # Batch 1 = the first pilot, batch 2 = the next one, and so on. 0 = not scheduled yet.
     order = lambda r: hashlib.sha1(r["topic"].encode()).hexdigest()
-    pilot = set()
+    batch = {}
     for g in TEMPLATES:
-        pilot |= {r["topic"] for r in sorted((r for r in rows if r["genre"] == g), key=order)[:PILOT_PER_GENRE]}
+        for rank, r in enumerate(sorted((r for r in rows if r["genre"] == g), key=order)):
+            b = rank // PILOT_PER_GENRE + 1
+            batch[r["topic"]] = b if b <= BATCHES else 0
 
     items = []
     for r in sorted(rows, key=lambda r: (list(TEMPLATES).index(r["genre"]), r["topic"])):
         w = target_words(int(r["words"]))
         items.append({"topic": r["topic"], "genre": r["genre"], "words": w,
-                      "subject": r["subject"].strip(), "pilot": r["topic"] in pilot,
+                      "subject": r["subject"].strip(), "batch": batch[r["topic"]],
                       "prompt": TEMPLATES[r["genre"]].format(s=r["subject"].strip(), w=w)})
 
     with open(HERE / "prompts.csv", "w", encoding="utf-8", newline="") as f:
-        wr = csv.DictWriter(f, fieldnames=["topic", "genre", "words", "pilot", "subject", "prompt"])
+        wr = csv.DictWriter(f, fieldnames=["topic", "genre", "words", "batch", "subject", "prompt"])
         wr.writeheader()
-        for it in items:
-            wr.writerow({**it, "pilot": int(it["pilot"])})
+        wr.writerows(items)
 
     page = PAGE.replace("__DATA__", json.dumps(items, ensure_ascii=False)).replace("__MODELS__", json.dumps(MODELS))
     (HERE / "collect.html").write_text(page, encoding="utf-8")
-    print(f"{len(items)} prompts ({len(pilot)} pilot) -> {HERE / 'prompts.csv'} and collect.html")
+    sizes = {b: sum(1 for it in items if it["batch"] == b) for b in range(1, BATCHES + 1)}
+    print(f"{len(items)} prompts, batches {sizes} -> {HERE / 'prompts.csv'} and collect.html")
 
 
 PAGE = r"""<!doctype html>
@@ -96,7 +101,7 @@ textarea { width:100%; min-height:110px; border:1px solid var(--line); border-ra
   <h1>جمع النصوص المولّدة</h1>
   <label>الموديل <select id="model"></select></label>
   <label>النوع <select id="genre"><option value="">الكل</option></select></label>
-  <label><input type="checkbox" id="pilot" checked> التجربة الأولى فقط</label>
+  <label>الدفعة <select id="batch"></select></label>
   <label><input type="checkbox" id="todo"> غير المنجز فقط</label>
   <span class="progress" id="progress"></span>
 </header>
@@ -122,6 +127,8 @@ const store = {
 };
 MODELS.forEach(m => $("#model").add(new Option(m, m)));
 Object.entries(GENRES).forEach(([k, v]) => $("#genre").add(new Option(v, k)));
+[...new Set(DATA.map(it => it.batch).filter(b => b > 0))].sort().forEach(b => $("#batch").add(new Option(`الدفعة ${b}`, String(b))));
+$("#batch").add(new Option("كل المواضيع", "all"));
 try { $("#model").value = localStorage.getItem("model") || MODELS[0]; } catch (e) {}
 
 function doneMap() { return store.get("done_" + $("#model").value); }
@@ -145,9 +152,9 @@ function save(it, text) {
 }
 
 function render() {
-  const g = $("#genre").value, pilotOnly = $("#pilot").checked, todo = $("#todo").checked;
+  const g = $("#genre").value, b = $("#batch").value, todo = $("#todo").checked;
   const d = doneMap();
-  const items = DATA.filter(it => (!g || it.genre === g) && (!pilotOnly || it.pilot));
+  const items = DATA.filter(it => (!g || it.genre === g) && (b === "all" || String(it.batch) === b));
   const shown = items.filter(it => !todo || !d[it.topic]);
   $("#progress").textContent = `منجز ${items.filter(it => d[it.topic]).length} من ${items.length}`;
   const list = $("#list"); list.innerHTML = "";
@@ -169,7 +176,7 @@ function render() {
     list.appendChild(c);
   }
 }
-["#model", "#genre", "#pilot", "#todo"].forEach(s => $(s).addEventListener("change", () => {
+["#model", "#genre", "#batch", "#todo"].forEach(s => $(s).addEventListener("change", () => {
   try { localStorage.setItem("model", $("#model").value); } catch (e) {}
   render();
 }));

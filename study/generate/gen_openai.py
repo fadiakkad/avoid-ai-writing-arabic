@@ -3,7 +3,7 @@
     set OPENAI_API_KEY in your environment first (never in a file), then:
     python study/generate/gen_openai.py [--model chat-latest] [--all] [--folder gpt]
 
-Reads study/generate/prompts.csv (pilot topics only unless --all), sends each
+Reads study/generate/prompts.csv (the topics of --batch N, default 1; --all for every topic), sends each
 prompt as a single user message with default settings, and writes:
   corpus/ai_raw/<folder>/<genre>/<topic>.txt   the answer as returned
   corpus/ai/<folder>/<genre>/<topic>.txt       cleaned the same way as import_ai.py
@@ -53,7 +53,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="chat-latest")
     ap.add_argument("--folder", default="gpt")
-    ap.add_argument("--all", action="store_true", help="all topics, not only the pilot")
+    ap.add_argument("--batch", default="1", help="batch number(s) from prompts.csv, e.g. 2 or 1,2")
+    ap.add_argument("--all", action="store_true", help="all topics, ignoring --batch")
     args = ap.parse_args()
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
@@ -61,7 +62,8 @@ def main() -> None:
 
     rows = list(csv.DictReader(open(HERE / "prompts.csv", encoding="utf-8")))
     if not args.all:
-        rows = [r for r in rows if r["pilot"] == "1"]
+        wanted = set(args.batch.split(","))
+        rows = [r for r in rows if r["batch"] in wanted]
     corpus = ROOT / "corpus"
     runs = corpus / "ai" / args.folder / "_runs.csv"
     runs.parent.mkdir(parents=True, exist_ok=True)
