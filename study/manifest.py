@@ -46,6 +46,10 @@ def main() -> None:
         model, genre, topic = p.parent.parent.name, p.parent.name, p.stem.split("__")[0]
         rows.append({"path": p.relative_to(root).as_posix(), "group": "ai", "model": model,
                      "genre": genre, "topic": topic})
+    empty = [r for r in rows if not (root / r["path"]).read_text(encoding="utf-8").strip()]
+    if empty:
+        print(f"  skipping {len(empty)} empty files (not filled in yet)")
+        rows = [r for r in rows if r not in empty]
     if not rows:
         sys.exit(f"No .txt files found under {root}. See study/README.md for the layout.")
 

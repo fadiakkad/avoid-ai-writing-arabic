@@ -53,11 +53,17 @@ def main() -> None:
     ap.add_argument("--prior", type=float, default=0.1,
                     help="Dirichlet prior strength as a fraction of total n-grams (default 0.1)")
     ap.add_argument("--top", type=int, default=25, help="rows to print per n")
+    ap.add_argument("--unpaired", action="store_true",
+                    help="keep human texts whose topic has no AI text (default: paired topics only, "
+                         "so topic words do not pass for style)")
     args = ap.parse_args()
 
     rows = load_manifest(args.manifest or args.corpus / "manifest.csv", args.split)
     if not rows:
         sys.exit("No documents in this split. Run study/manifest.py first.")
+    if not args.unpaired:
+        ai_topics = {(r["genre"], r["topic"]) for r in rows if r["group"] == "ai"}
+        rows = [r for r in rows if (r["genre"], r["topic"]) in ai_topics]
     models = sorted({r["model"] for r in rows if r["group"] == "ai"})
     groups = ("ai", "human")
     ndocs = Counter(r["group"] for r in rows)
