@@ -57,7 +57,7 @@ CORE_P0 = [
                 r"|(?:حسب|وفق) آخر تحديث (?:لمعلوماتي|لبياناتي)|لا أستطيع تصفح الإنترنت"),
      "احذف العبارة"),
     ("core-01", "عبارة بديلة",
-     re.compile(r"\[(?=[^\]\n]*[؀-ۿ])[^\]\n]{2,40}\]|\bX{3,}\b"),
+     re.compile(r"\[(?=[^\]\n]*[؀-ۿ])[^\]\n]{2,40}\](?!\()|\bX{3,}\b"),   # not a Markdown link [text](url)
      "لا تخترع قيمة؛ اطلب المعلومة من الكاتب"),
     ("core-03", "بقايا استشهاد",
      re.compile(r"【[^】\n]{0,40}】|oaicite\S*|contentReference\S*|utm_source=(?:chatgpt|openai|copilot|gemini|perplexity)\S*"),
