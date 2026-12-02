@@ -2,13 +2,15 @@
 
 **English:** An Arabic adaptation of [conorbronsdon/avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing). It is an agent skill that audits and rewrites Arabic text to remove AI writing patterns. It currently covers Modern Standard Arabic (MSA); dialects are planned. Unlike a translation of the English rules, its MSA phrase tables were checked against a corpus of pre-2022 human Arabic texts and texts from three models on the same topics. The sample is small and the results are preliminary. Findings are signals, not proof of authorship.
 
+<div dir="rtl">
+
+**بالعربية:** مهارة لوكلاء الذكاء الاصطناعي (Claude Code وCursor وCodex وغيرها) تفحص النص العربي بحثاً عن أنماط تتكرر في كتابة النماذج، ثم تعيد كتابته أو تكتفي بالإشارة إليها. نسخة عربية من مشروع [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing). تغطي حالياً **الفصحى المعاصرة**، واللهجات مخطط لها. جداولها لم تُترجم من الإنجليزية، بل قيست على نصوص بشرية عربية من قبل 2022 ونصوص من 3 نماذج عن الموضوعات نفسها. العيّنة صغيرة والنتائج أوّلية، والنتائج إشارات لا أدلة.
+
+</div>
+
 <p align="center"><img src="assets/demo.svg" alt="أداة الفحص تعلّم 10 عبارات، مرتبة حسب الخطورة، في فقرة مكتوبة بالذكاء الاصطناعي مع البديل لكل عبارة، ثم لا تجد شيئاً في النسخة المعاد كتابتها" width="900"></p>
 
 <div dir="rtl">
-
-مهارة لوكلاء الذكاء الاصطناعي (Claude Code وCursor وCodex وغيرها) تفحص النص العربي بحثاً عن أنماط تتكرر في كتابة النماذج، ثم تعيد كتابته أو تكتفي بالإشارة إليها.
-
-الإصدار الحالي يغطي **الفصحى المعاصرة** فقط. اللهجات مخطط لها، وبُني المستودع بحيث تُضاف كل لهجة في مجلد مستقل.
 
 > **إشارات، لا أدلة.** الأنماط التي تعلّمها المهارة أكثر شيوعاً في كتابة النماذج، لكن البشر يكتبون بها أيضاً، خاصة في الصحافة والتقارير الرسمية والنصوص المترجمة. لا تستعمل نتيجة الفحص وحدها للحكم على شخص في تصحيح أكاديمي أو توظيف أو نشر أو نسبة نص إلى كاتب.
 
