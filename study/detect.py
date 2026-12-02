@@ -34,6 +34,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import PARAGRAPH_SPLIT, ROOT, load_patterns, norm_chars  # noqa: E402
+from style import features as style_features  # noqa: E402
+
+# Rhythm reference (core-22), from all corpus texts of 150+ words: 156 human, 128 AI (study/style.py).
+# A check fires when the text is past the human 10th percentile toward the AI side.
+RHYTHM_MIN_WORDS = 150
+RHYTHM = [
+    # feature, threshold (fires when value < threshold), name, human typical, AI typical, suggestion
+    ("long_sent_share", 0.05, "لا جمل طويلة", "25% من الجمل فوق 40 كلمة", "4%",
+     "إن كانت جمل متتالية فكرة واحدة، فصِلها بالفاصلة أو الواو أو الفاء"),
+    ("sent_len_cv", 0.29, "جمل متقاربة الطول", "تنوّع 0.50", "0.37",
+     "اخلط القصير بالطويل: جملة قصيرة للنقطة المهمة، وطويلة للشرح"),
+    ("para_len_cv", 0.15, "فقرات متساوية الطول", "تنوّع 0.44", "0.24",
+     "اجعل طول الفقرة تابعاً للفكرة: ادمج القصيرة أو قسّم الطويلة"),
+]
 
 PATTERNS = ROOT / "study" / "patterns" / "msa.tsv"
 PHRASES = ROOT / "references" / "varieties" / "msa" / "phrases.md"
@@ -145,9 +159,26 @@ def detect(text: str) -> dict:
     for p, hs in (rep or (t3p if len(t3p) >= 3 else {})).items():
         add_all(p, hs)
 
-    flags.sort(key=lambda f: (SEV_ORDER[f["severity"]], f["paragraph"], f["span"][0]))
-    clarity.sort(key=lambda f: (f["paragraph"], f["span"][0]))
-    return {"words": words, "paragraphs": paras, "flags": flags, "clarity": clarity}
+    rhythm = {}
+    if words >= RHYTHM_MIN_WORDS:
+        st = style_features(text)
+        n_body = sum(1 for p in paras if len(p.split()) >= 8)
+        for feat, thr, name, human, ai, fix in RHYTHM:
+            val = st[feat]
+            fired = val < thr and not (feat == "para_len_cv" and n_body < 4)
+            rhythm[feat] = {"name": name, "value": round(val, 2), "threshold": thr, "fired": fired,
+                            "human": human, "ai": ai}
+            if fired:
+                flags.append({"severity": "P2", "level": SEVERITY_NAME["P2"], "tier": "core-22", "kind": "إيقاع",
+                              "paragraph": 0, "text": name, "span": None, "pattern": "core-22",
+                              "suggestion": fix})
+        rhythm["_stats"] = {"sentence_mean_words": round(st["sent_len_mean"], 1),
+                            "long_sentence_share": round(st["long_sent_share"], 2)}
+
+    pos = lambda f: f["span"][0] if f["span"] else -1
+    flags.sort(key=lambda f: (SEV_ORDER[f["severity"]], f["paragraph"], pos(f)))
+    clarity.sort(key=lambda f: (f["paragraph"], pos(f)))
+    return {"words": words, "paragraphs": paras, "flags": flags, "clarity": clarity, "rhythm": rhythm}
 
 
 def summary(res: dict) -> str:
@@ -198,6 +229,8 @@ th {{ color:var(--muted); font-weight:600; font-size:14px; }}
 def render_html(res: dict) -> str:
     marks = defaultdict(list)                       # paragraph -> [(start, end, css, title)]
     for f in res["flags"] + res["clarity"]:
+        if not f["span"]:
+            continue                                # whole-text checks (rhythm) have no span
         css = "cl" if f["severity"] == "-" else f["severity"]
         marks[f["paragraph"]].append((f["span"][0], f["span"][1], css, f"{f['level']} · {f['kind']}: {f['suggestion']}"))
     paras = []
@@ -221,6 +254,17 @@ def render_html(res: dict) -> str:
     head = "<tr><th>الخطورة</th><th>النوع</th><th>العبارة</th><th>الاقتراح</th></tr>"
     table = f"<h2>الإشارات</h2><table>{head}{rows(res['flags'])}</table>" if res["flags"] else ""
     clarity = (f"<h2>وضوح (ليس دليلاً)</h2><table>{head}{rows(res['clarity'])}</table>" if res["clarity"] else "")
+    rh = {k: v for k, v in res.get("rhythm", {}).items() if not k.startswith("_")}
+    if rh:
+        rrows = "".join(
+            f'<tr><td>{html.escape(v["name"])}</td><td class="lv {"P2" if v["fired"] else ""}">'
+            f'{"نعم" if v["fired"] else "لا"} ({v["value"]})</td><td class="fix">{html.escape(v["human"])}</td>'
+            f'<td class="fix">{html.escape(v["ai"])}</td></tr>' for v in rh.values())
+        st = res["rhythm"]["_stats"]
+        clarity += (f"<h2>الإيقاع (core-22)</h2><p class='sum'>متوسط الجملة {st['sentence_mean_words']} كلمة. "
+                    f"الجمل فوق 40 كلمة: {round(100 * st['long_sentence_share'])}%.</p><table>"
+                    "<tr><th>الفحص</th><th>في هذا النص</th><th>عند البشر عادةً</th><th>عند النماذج عادةً</th></tr>"
+                    f"{rrows}</table>")
     return HTML_PAGE.format(summary=html.escape(summary(res)), text="".join(paras), table=table, clarity=clarity)
 
 
@@ -238,6 +282,7 @@ def main() -> None:
     res = detect(text)
     if args.json:
         res = {k: v for k, v in res.items() if k != "paragraphs"}
+        res["rhythm"].pop("_stats", None) if res.get("rhythm") else None
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return
     if args.html is not None:
@@ -255,6 +300,10 @@ def main() -> None:
         print(f"\nوضوح (ليس دليلاً): {len(res['clarity'])}")
         for f in res["clarity"]:
             print(f"  [{f['level']}] {f['text']}  ←  {f['suggestion']}")
+    st = res.get("rhythm", {}).get("_stats")
+    if st:
+        print(f"\nالإيقاع: متوسط الجملة {st['sentence_mean_words']} كلمة (البشر 32، النماذج 23)، "
+              f"والجمل فوق 40 كلمة {round(100 * st['long_sentence_share'])}% (البشر 25%، النماذج 4%).")
     print("\nإشارات لا أدلة. لا نسبة احتمال.")
     if sys.stdout.isatty():
         print("\nTip: if the Arabic above looks broken, run again with --html to read it in the browser.")

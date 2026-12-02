@@ -3,6 +3,7 @@ corpus/
 
 # Per-document eval output names corpus files; keep it local.
 study/results/eval_docs_*.csv
+study/results/style_*.csv
 
 # detect.py --html reports
 *.report.html

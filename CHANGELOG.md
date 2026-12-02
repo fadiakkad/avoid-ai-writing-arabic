@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 (2026-12-02)
+
+Rhythm beats word lists.
+
+### Study
+
+- New `study/style.py`: sentence and paragraph length and their variation, commas per sentence, sentences opening with و, questions, colons, quotes, heading-like lines, and vocabulary range (MATTR), compared per model.
+- Human Arabic writers use long sentences joined by commas and و and mix long with short; the models write medium, evenly sized sentences and paragraphs. Medians over all texts of 150+ words (156 human, 128 AI): sentence length 32 vs 23 words; sentences over 40 words 25% vs 4%.
+- Four features combined (long-sentence share, sentence-length variation, paragraph-length variation, MATTR), thresholds from the train split, tested on held-out texts against all 44 human test texts: AUC 0.84 (phrase lists 0.60), Claude alone 0.86 (phrase lists 0.42). At the threshold set on train humans it flags 68% of AI texts and 23% of human texts; most human false alarms are short news items.
+
+### Skill
+
+- `core-22` (رتابة الإيقاع) rewritten with the measured numbers, a before/after, and a rewrite rule: do not chop a sound long Arabic sentence into short ones; join consecutive sentences that carry one idea. Not applied to texts under 150 words or short news.
+
+### Tools
+
+- `study/detect.py` adds three rhythm checks (P2, "إيقاع") on texts of 150+ words: no long sentences, sentences of similar length, paragraphs of similar length. Each fires past the human 10th percentile. On the corpus, 72–79% of AI texts and 22% of human texts get at least one; two or more: 7–20% of AI texts, 1% of human texts. These thresholds were set on the same texts, so the held-out numbers above are the honest ones.
+
 ## 0.3.0 (2026-12-02)
 
 Second measurement, on twice as many topics.
