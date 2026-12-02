@@ -1,9 +1,11 @@
-"""Flag phrase-table patterns in an Arabic (MSA) text, with the suggested fix.
+"""Flag AI-writing patterns in an Arabic (MSA) text, with the suggested fix.
 
-    python study/detect.py draft.txt
-    type draft.txt | python study/detect.py          (Windows)
-    cat draft.txt  | python study/detect.py          (macOS / Linux)
+    python study/detect.py draft.txt              # print to the terminal
+    python study/detect.py draft.txt --html       # open a report in the browser
     python study/detect.py draft.txt --json
+
+Most terminals (including the VS Code terminal on Windows) cannot shape Arabic:
+letters come out disconnected and reversed. Use --html to read the results.
 
 Severity follows SKILL.md: P0 critical (حرجة), P1 high (عالية), P2 medium (متوسطة).
 P0 checks are the fixed-rule tool fingerprints and chatbot residue from
@@ -15,32 +17,32 @@ and the counting rules in references/varieties/msa/phrases.md:
   3P  a phrase used 2+ times, or 3+ distinct phrases
   1B  listed separately as clarity edits (not evidence)
 
-This covers the phrase tables only. The skill itself also checks openers,
-closers, structure and context that a word list cannot see. It gives
-signals, not proof, and deliberately prints no probability or score.
+The skill itself also checks structure, rhythm and context that rules cannot
+see. This gives signals, not proof, and deliberately prints no probability or score.
 """
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import sys
 import unicodedata
+import webbrowser
 from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import NON_WORD, PARAGRAPH_SPLIT, ROOT, TASHKEEL, TATWEEL, load_patterns, norm_chars  # noqa: E402
+from common import PARAGRAPH_SPLIT, ROOT, load_patterns, norm_chars  # noqa: E402
 
 PATTERNS = ROOT / "study" / "patterns" / "msa.tsv"
 PHRASES = ROOT / "references" / "varieties" / "msa" / "phrases.md"
 TIER_NAME = {"1A": "علامة", "2": "تكدّس", "3": "إفراط", "3P": "تكرار", "1B": "وضوح"}
-# Severity follows SKILL.md: P0 critical, P1 high, P2 medium. Clarity edits are listed apart.
 TIER_SEVERITY = {"1A": "P1", "2": "P2", "3": "P2", "3P": "P2", "1B": "-"}
 SEVERITY_NAME = {"P0": "حرجة", "P1": "عالية", "P2": "متوسطة", "-": "وضوح"}
+SEV_ORDER = {"P0": 0, "P1": 1, "P2": 2, "-": 3}
 
 # P0 tool fingerprints and chatbot residue from references/core.md that a fixed rule can catch.
-# Run on the original paragraph text. (id, name, regex, suggestion)
 CORE_P0 = [
     ("core-06", "افتتاحية محادثة",
      re.compile(r"^\s*(?:(?:بالتأكيد|بالطبع|بكل سرور|طبعاً|طبعا|أكيد|سؤال رائع|يسعدني)[^\n]{0,40}(?:!|إليك|إليكم)"
@@ -62,6 +64,9 @@ CORE_P0 = [
      "احذف العلامة أو ضع مرجعاً حقيقياً"),
 ]
 
+# A token is letters/digits plus any diacritics or tatweel inside it.
+TOKEN = re.compile(r"(?:[^\W_]|[ً-ٰٟـ])+")
+
 
 def suggestions(md: Path) -> dict[str, str]:
     out = {}
@@ -73,78 +78,76 @@ def suggestions(md: Path) -> dict[str, str]:
     return out
 
 
-def tokens(paragraph: str) -> tuple[list[str], str, list[int]]:
-    """Original tokens, the normalized text the patterns run on, and token start offsets."""
-    base = TASHKEEL.sub("", unicodedata.normalize("NFKC", paragraph)).replace(TATWEEL, "")
-    orig = [t for t in NON_WORD.split(base) if t]
-    norm = [norm_chars(t).lower() for t in orig]
+def tokenize(para: str):
+    """Tokens with their spans in `para`, and the normalized text the patterns run on."""
+    toks = [(m.group(0), m.span()) for m in TOKEN.finditer(para)]
+    toks = [(t, sp, norm_chars(t).lower()) for t, sp in toks]
+    toks = [x for x in toks if x[2]]
     starts, pos = [], 0
-    for t in norm:
+    for _, _, n in toks:
         starts.append(pos)
-        pos += len(t) + 1
-    return orig, " ".join(norm), starts
-
-
-def surface(orig: list[str], starts: list[int], a: int, b: int) -> str:
-    i = max(k for k, s in enumerate(starts) if s <= a)
-    j = max(k for k, s in enumerate(starts) if s < b)
-    return " ".join(orig[i:j + 1])
+        pos += len(n) + 1
+    return toks, " ".join(n for _, _, n in toks), starts
 
 
 def detect(text: str) -> dict:
     pats = load_patterns(PATTERNS)
     sugg = suggestions(PHRASES)
+    text = unicodedata.normalize("NFKC", text)
     paras = [p for p in PARAGRAPH_SPLIT.split(text) if p.strip()]
-    core_flags = []
+    flags, clarity = [], []
+
+    def add(dest, sev, tier, kind, n, para, span, pattern, fix):
+        dest.append({"severity": sev, "level": SEVERITY_NAME[sev], "tier": tier, "kind": kind, "paragraph": n,
+                     "text": para[span[0]:span[1]].strip(" ،,.؛"), "span": list(span), "pattern": pattern,
+                     "suggestion": fix})
+
+    words = 0
+    hits = defaultdict(list)                 # pattern -> [(paragraph no., span)]
     for n, para in enumerate(paras, 1):
         for cid, name, rx, fix in CORE_P0:
             for m in rx.finditer(para):
-                core_flags.append({"severity": "P0", "level": SEVERITY_NAME["P0"], "tier": cid, "kind": name,
-                                   "paragraph": n, "text": m.group(0).strip(" ،,.؛"), "pattern": cid, "suggestion": fix})
-    words = 0
-    hits = defaultdict(list)            # pattern -> [(paragraph no., surface)]
-    cluster = []                        # (pattern, para, surface) for tier 2 in qualifying paragraphs
-    for n, para in enumerate(paras, 1):
-        orig, normed, starts = tokens(para)
-        words += len(orig)
-        t2, spans_1a = [], []
-        for p in sorted(pats, key=lambda p: p.tier != "1A"):        # 1A first
+                add(flags, "P0", cid, name, n, para, m.span(), cid, fix)
+        toks, normed, starts = tokenize(para)
+        words += len(toks)
+        t2, taken = [], []
+        for p in sorted(pats, key=lambda p: p.tier != "1A"):          # 1A first
             for m in p.rx.finditer(normed):
                 a = m.start() + (1 if normed[m.start():m.start() + 1] == " " else 0)
-                s = surface(orig, starts, a, m.end())
+                if p.tier != "1A" and any(a < e and m.end() > b for b, e in taken):
+                    continue                                          # already reported as 1A
                 if p.tier == "1A":
-                    spans_1a.append((a, m.end()))
-                elif any(a < e and m.end() > b for b, e in spans_1a):
-                    continue                                         # already reported as 1A
-                hits[p].append((n, s))
-                if p.tier == "2":
-                    t2.append((p, n, s))
+                    taken.append((a, m.end()))
+                i = max(k for k, s in enumerate(starts) if s <= a)
+                j = max(k for k, s in enumerate(starts) if s < m.end())
+                span = (toks[i][1][0], toks[j][1][1])
+                hits[p].append((n, span))
+                if p.tier == "1A":
+                    add(flags, "P1", p.tier, TIER_NAME[p.tier], n, para, span, p.label, sugg.get(p.label, ""))
+                elif p.tier == "1B":
+                    add(clarity, "-", p.tier, TIER_NAME[p.tier], n, para, span, p.label, sugg.get(p.label, ""))
+                elif p.tier == "2":
+                    t2.append((p, n, span))
         if len(t2) >= 2:
-            cluster += t2
-    flags = []
-    for p, hs in hits.items():
-        if p.tier == "1A":
-            flags += [(p, n, s) for n, s in hs]
-    flags += cluster
+            for p, n2, span in t2:
+                add(flags, "P2", p.tier, TIER_NAME[p.tier], n2, para, span, p.label, sugg.get(p.label, ""))
+
+    def add_all(p, hs):
+        for n, span in hs:
+            add(flags, "P2", p.tier, TIER_NAME[p.tier], n, paras[n - 1], span, p.label, sugg.get(p.label, ""))
+
     density_min = max(3, int(words * 0.03))
     for p, hs in hits.items():
         if p.tier == "3" and len(hs) >= density_min:
-            flags.append((p, hs[0][0], f"{hs[0][1]} ×{len(hs)}"))
+            add_all(p, hs)
     t3p = {p: hs for p, hs in hits.items() if p.tier == "3P"}
-    rep = [(p, hs) for p, hs in t3p.items() if len(hs) >= 2]
-    if rep:
-        flags += [(p, hs[0][0], f"{hs[0][1]} ×{len(hs)}") for p, hs in rep]
-    elif len(t3p) >= 3:
-        flags += [(p, hs[0][0], hs[0][1]) for p, hs in t3p.items()]
-    clarity = [(p, n, s) for p, hs in hits.items() if p.tier == "1B" for n, s in hs]
-    order = {"1A": 0, "2": 1, "3": 2, "3P": 3, "1B": 4}
-    def row(f):
-        sev = TIER_SEVERITY[f[0].tier]
-        return {"severity": sev, "level": SEVERITY_NAME[sev], "tier": f[0].tier, "kind": TIER_NAME[f[0].tier],
-                "paragraph": f[1], "text": f[2], "pattern": f[0].label, "suggestion": sugg.get(f[0].label, "")}
-    return {"words": words,
-            "flags": core_flags + [row(f) for f in sorted(flags, key=lambda f: (order[f[0].tier], f[1]))],
-            "clarity": [row(f) for f in sorted(clarity, key=lambda f: f[1])]}
+    rep = {p: hs for p, hs in t3p.items() if len(hs) >= 2}
+    for p, hs in (rep or (t3p if len(t3p) >= 3 else {})).items():
+        add_all(p, hs)
+
+    flags.sort(key=lambda f: (SEV_ORDER[f["severity"]], f["paragraph"], f["span"][0]))
+    clarity.sort(key=lambda f: (f["paragraph"], f["span"][0]))
+    return {"words": words, "paragraphs": paras, "flags": flags, "clarity": clarity}
 
 
 def summary(res: dict) -> str:
@@ -154,17 +157,96 @@ def summary(res: dict) -> str:
     return f"{n} إشارات في {res['words']} كلمة" + (": " + " · ".join(parts) if parts else "")
 
 
+HTML_PAGE = """<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقرير الفحص</title>
+<style>
+:root {{ --bg:#fafaf9; --card:#fff; --ink:#1c1917; --muted:#78716c; --line:#e7e5e4;
+  --p0:#dc2626; --p1:#ea580c; --p2:#2563eb; --cl:#78716c; --p0bg:#fee2e2; --p1bg:#ffedd5; --p2bg:#dbeafe; --clbg:#f5f5f4; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --bg:#1c1917; --card:#292524; --ink:#f5f5f4; --muted:#a8a29e; --line:#44403c;
+  --p0:#f87171; --p1:#fb923c; --p2:#60a5fa; --cl:#a8a29e; --p0bg:#450a0a; --p1bg:#431407; --p2bg:#172554; --clbg:#292524; }} }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; background:var(--bg); color:var(--ink); font:17px/1.9 "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }}
+main {{ max-width:880px; margin:0 auto; padding:24px 16px; }}
+h1 {{ font-size:22px; margin:0 0 4px; }} h2 {{ font-size:18px; margin:28px 0 8px; }}
+.sum {{ color:var(--muted); margin-bottom:16px; }}
+.card {{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; }}
+.text p {{ margin:0 0 12px; }}
+mark {{ border-radius:4px; padding:1px 2px; color:inherit; }}
+mark.P0 {{ background:var(--p0bg); box-shadow:inset 0 -2px var(--p0); }}
+mark.P1 {{ background:var(--p1bg); box-shadow:inset 0 -2px var(--p1); }}
+mark.P2 {{ background:var(--p2bg); box-shadow:inset 0 -2px var(--p2); }}
+mark.cl {{ background:var(--clbg); box-shadow:inset 0 -2px var(--cl); }}
+table {{ width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }}
+th, td {{ text-align:right; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }}
+th {{ color:var(--muted); font-weight:600; font-size:14px; }}
+.lv {{ font-weight:700; white-space:nowrap; }} .lv.P0 {{ color:var(--p0); }} .lv.P1 {{ color:var(--p1); }} .lv.P2 {{ color:var(--p2); }} .lv.cl {{ color:var(--cl); }}
+.fix {{ color:var(--muted); }}
+.note {{ color:var(--muted); font-size:14px; margin-top:24px; }}
+</style></head><body><main>
+<h1>تقرير الفحص</h1>
+<div class="sum">{summary}</div>
+<div class="card text">{text}</div>
+{table}
+{clarity}
+<p class="note">إشارات لا أدلة. لا نسبة احتمال. الأداة تغطي جداول العبارات وبعض الأنماط الحرجة فقط؛ المهارة نفسها تفحص البنية والإيقاع والسياق.</p>
+</main></body></html>
+"""
+
+
+def render_html(res: dict) -> str:
+    marks = defaultdict(list)                       # paragraph -> [(start, end, css, title)]
+    for f in res["flags"] + res["clarity"]:
+        css = "cl" if f["severity"] == "-" else f["severity"]
+        marks[f["paragraph"]].append((f["span"][0], f["span"][1], css, f"{f['level']} · {f['kind']}: {f['suggestion']}"))
+    paras = []
+    for n, para in enumerate(res["paragraphs"], 1):
+        out, pos = [], 0
+        ms = sorted(marks[n], key=lambda m: (m[0], -m[1]))
+        for a, b, css, title in ms:
+            if a < pos:
+                continue                            # overlaps an earlier mark
+            out.append(html.escape(para[pos:a]))
+            out.append(f'<mark class="{css}" title="{html.escape(title)}">{html.escape(para[a:b])}</mark>')
+            pos = b
+        out.append(html.escape(para[pos:]))
+        paras.append("<p>" + "".join(out) + "</p>")
+
+    def rows(items):
+        return "".join(
+            f'<tr><td class="lv {"cl" if f["severity"] == "-" else f["severity"]}">{html.escape(f["level"])}</td>'
+            f'<td>{html.escape(f["kind"])}</td><td>{html.escape(f["text"])}</td>'
+            f'<td class="fix">{html.escape(f["suggestion"])}</td></tr>' for f in items)
+    head = "<tr><th>الخطورة</th><th>النوع</th><th>العبارة</th><th>الاقتراح</th></tr>"
+    table = f"<h2>الإشارات</h2><table>{head}{rows(res['flags'])}</table>" if res["flags"] else ""
+    clarity = (f"<h2>وضوح (ليس دليلاً)</h2><table>{head}{rows(res['clarity'])}</table>" if res["clarity"] else "")
+    return HTML_PAGE.format(summary=html.escape(summary(res)), text="".join(paras), table=table, clarity=clarity)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file", nargs="?", type=Path)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--html", nargs="?", const="", metavar="OUT",
+                    help="write an HTML report (default: <file>.report.html) and open it")
+    ap.add_argument("--no-open", action="store_true", help="with --html, do not open the browser")
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     text = args.file.read_text(encoding="utf-8") if args.file else sys.stdin.read()
     res = detect(text)
     if args.json:
+        res = {k: v for k, v in res.items() if k != "paragraphs"}
         print(json.dumps(res, ensure_ascii=False, indent=2))
+        return
+    if args.html is not None:
+        out = Path(args.html) if args.html else (
+            args.file.with_suffix(".report.html") if args.file else Path("detect-report.html"))
+        out.write_text(render_html(res), encoding="utf-8")
+        print(f"{summary(res)}\nReport: {out.resolve()}")
+        if not args.no_open:
+            webbrowser.open(out.resolve().as_uri())
         return
     print(summary(res) + "\n")
     for f in res["flags"]:
@@ -174,6 +256,8 @@ def main() -> None:
         for f in res["clarity"]:
             print(f"  [{f['level']}] {f['text']}  ←  {f['suggestion']}")
     print("\nإشارات لا أدلة. لا نسبة احتمال.")
+    if sys.stdout.isatty():
+        print("\nTip: if the Arabic above looks broken, run again with --html to read it in the browser.")
 
 
 if __name__ == "__main__":

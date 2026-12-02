@@ -98,12 +98,15 @@ git clone https://github.com/fadiakkad/avoid-ai-writing-arabic ~/.claude/skills/
 <div dir="ltr">
 
 ```
+python study/detect.py draft.txt --html
 python study/detect.py draft.txt
 python study/detect.py draft.txt --json
 ```
 
 </div>
 <div dir="rtl">
+
+- `--html` يفتح تقريراً في المتصفح يلوّن العبارات داخل النص حسب خطورتها. **استعمله على Windows**: معظم الطرفيات، ومنها طرفية VS Code، لا تصل الحروف العربية وتعرضها مقلوبة.
 
 **الخطورة** (كما في `SKILL.md`):
 
