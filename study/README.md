@@ -12,6 +12,9 @@
 | `manifest.py` | يمسح مجلد `corpus/` ويقسم النصوص إلى train وtest |
 | `compare.py` | يقارن المجموعتين على train ويختبر فرضيات `patterns/msa.tsv` |
 | `evaluate.py` | يطبّق قواعد العدّ على test ويقيس الفصل بين المجموعتين |
+| `detect.py` | يفحص نصاً واحداً ويطبع العبارات المعلَّمة مع البديل (بلا درجة) |
+| `import_ai.py` | ينقل النصوص المولّدة من مجلد التنزيلات وينظّفها |
+| `generate/` | طلبات التوليد وصفحة جمعها، وسكربت OpenAI |
 | `patterns/msa.tsv` | النسخة القابلة للقياس من `references/varieties/msa/phrases.md` |
 
 ## 1. ترتيب النصوص

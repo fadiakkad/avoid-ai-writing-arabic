@@ -2,7 +2,9 @@
 
 **English:** An Arabic adaptation of [conorbronsdon/avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing). It is an agent skill that audits and rewrites Arabic text to remove AI writing patterns. It currently covers Modern Standard Arabic (MSA); dialects are planned. Unlike a translation of the English rules, its MSA phrase tables were checked against a corpus of pre-2022 human Arabic texts and texts from three models on the same topics. The sample is small and the results are preliminary. Findings are signals, not proof of authorship.
 
----
+<p align="center"><img src="assets/demo.svg" alt="أداة الفحص تعلّم 9 عبارات في فقرة عربية مكتوبة بالذكاء الاصطناعي، مع البديل لكل عبارة" width="900"></p>
+
+<div dir="rtl">
 
 مهارة لوكلاء الذكاء الاصطناعي (Claude Code وCursor وCodex وغيرها) تفحص النص العربي بحثاً عن أنماط تتكرر في كتابة النماذج، ثم تعيد كتابته أو تكتفي بالإشارة إليها.
 
@@ -15,6 +17,7 @@
 - [مثال سريع](#مثال-سريع)
 - [الأوضاع](#الأوضاع)
 - [التثبيت والاستعمال](#التثبيت-والاستعمال)
+- [أداة الفحص من سطر الأوامر](#أداة-الفحص-من-سطر-الأوامر)
 - [التنوّعات اللغوية](#التنوّعات-اللغوية)
 - [من أين تأتي الجداول](#من-أين-تأتي-الجداول)
 - [بنية المستودع](#بنية-المستودع)
@@ -55,8 +58,10 @@
 
 **الخيارات:**
 
-- `--variety <id>`: التنوّع اللغوي (`msa` حالياً).
-- `--voice <profile>`: نبرة الناتج: `casual` أو `professional` أو `technical` أو `warm` أو `blunt`.
+| الخيار | القيم |
+|---|---|
+| `--variety` | التنوّع اللغوي: `msa` حالياً |
+| `--voice` | نبرة الناتج: `casual` أو `professional` أو `technical` أو `warm` أو `blunt` |
 
 المهارة لا تعطي نسبة مئوية لاحتمال أن يكون النص آلياً.
 
@@ -66,9 +71,15 @@
 
 **Claude Code:**
 
+</div>
+<div dir="ltr">
+
 ```
 git clone https://github.com/fadiakkad/avoid-ai-writing-arabic ~/.claude/skills/avoid-ai-writing-arabic
 ```
+
+</div>
+<div dir="rtl">
 
 ثم استدعها بـ `/avoid-ai-writing-arabic` متبوعاً بالنص، أو اطلب بكلامك:
 
@@ -77,7 +88,26 @@ git clone https://github.com/fadiakkad/avoid-ai-writing-arabic ~/.claude/skills/
 - "افحص هالمقال بس، لا تعدّل" (وضع detect)
 - "شو رأيك بترتيب الأفكار؟" (وضع structure)
 
-**وكلاء آخرون:** ضع المجلد في مجلد المهارات الخاص بالأداة (مثل `.agents/skills/` في Codex)، أو أي أداة تدعم صيغة [agentskills.io](https://agentskills.io).
+**وكلاء آخرون:** ضع المجلد في مجلد المهارات الخاص بالأداة (مثل `.agents/skills/` في Codex)، أو في أي أداة تدعم صيغة [agentskills.io](https://agentskills.io).
+
+## أداة الفحص من سطر الأوامر
+
+الصورة في أعلى الصفحة ناتج حقيقي لهذه الأداة. تعلّم عبارات الجداول وتعطي البديل لكل عبارة، وتحتاج Python 3.9 أو أحدث دون أي حزمة إضافية.
+
+</div>
+<div dir="ltr">
+
+```
+python study/detect.py draft.txt
+python study/detect.py draft.txt --json
+```
+
+</div>
+<div dir="rtl">
+
+- تغطي **جداول العبارات فقط**. المهارة نفسها تفحص أكثر من ذلك: الافتتاحيات، والخواتيم، والبنية، والسياق.
+- لا تعطي درجة ولا نسبة احتمال.
+- لإعادة رسم الصورة بعد تعديل الجداول: `python assets/make_demo_svg.py`.
 
 ## التنوّعات اللغوية
 
@@ -130,21 +160,29 @@ git clone https://github.com/fadiakkad/avoid-ai-writing-arabic ~/.claude/skills/
 
 ## بنية المستودع
 
+</div>
+<div dir="ltr">
+
 ```
-SKILL.md                         ← تعليمات المهارة
+SKILL.md                    skill instructions (Arabic)
 references/
-├── core.md                      ← أنماط مشتركة بين كل أنواع العربية، والنبرات، وما يُحمى
-└── varieties/
-    ├── README.md                ← كيف تضيف لهجة
-    └── msa/
-        ├── patterns.md          ← أنماط الفصحى (msa-01 إلى msa-13)
-        └── phrases.md           ← جداول العبارات حسب المستوى
-study/                           ← دراسة المدوّنة: القياس والتقييم
-├── README.md
-├── manifest.py, compare.py, evaluate.py
-├── patterns/msa.tsv             ← النسخة القابلة للقياس من phrases.md
-└── generate/                    ← طلبات توليد النصوص الآلية
+  core.md                   patterns shared by all Arabic varieties, voices, protected content
+  varieties/
+    README.md               how to add a dialect
+    msa/
+      patterns.md           MSA patterns (msa-01 to msa-13)
+      phrases.md            phrase tables by tier
+study/                      corpus study: measurement and evaluation
+  README.md
+  detect.py                 command-line detector
+  manifest.py, compare.py, evaluate.py
+  patterns/msa.tsv          measurable version of phrases.md
+  generate/                 prompts for generating the AI side
+assets/                     README demo image and its generator
 ```
+
+</div>
+<div dir="rtl">
 
 ## المساهمة
 
@@ -165,3 +203,5 @@ study/                           ← دراسة المدوّنة: القياس �
 MIT. انظر [LICENSE](LICENSE). حقوق المشروع الأصلي محفوظة لصاحبه.
 
 المؤلف: Fadi Akkad.
+
+</div>
