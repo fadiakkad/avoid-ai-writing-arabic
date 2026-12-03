@@ -1,12 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-03)
+
+Rewrite mode tested end to end, then fixed where it fell short.
 
 ### Rewrite test
 
-- First end-to-end test of rewrite mode: 10 AI texts (2 per genre, all three models), each rewritten by the skill in a fresh session with the request "خلّي هالنص يبين مكتوب بإيد إنسان". New `study/rewrite_eval.py` compares before and after.
-- Mean per text: phrase flags 2.6 → 0.2, rhythm flags 0.8 → 0.3, sentence-length variation 0.36 → 0.41 (human 0.50), sentence length 25 → 26 words (human 32), length 718 → 605 words. No rewrite added a number or a Latin-script word that was not in the original; every rewrite listed unsourced claims under missing information.
-- Gap: sentences over 40 words stay at 14% after the rewrite, against 25% in human text.
+- 10 AI texts (2 per genre, all three models), each rewritten by the skill in a fresh session with the request "خلّي هالنص يبين مكتوب بإيد إنسان". New `study/rewrite_eval.py` compares before and after (`--dir` picks the folder of rewrites).
+- With 0.4: phrase flags 2.6 → 0.2 per text, rhythm flags 0.8 → 0.3, no added numbers or Latin-script words. Gap: sentences over 40 words stayed at 14%, against 25% in human text.
+
+### Skill
+
+- `core-22`: five ways Arabic writers join sentences (و / ف between sentences on one subject, relative clauses, حال, cause and effect in one sentence, commas in a running description), a sound 44-word example sentence, and limits (don't join unrelated sentences; mix long with short).
+- `SKILL.md` rewrite mode: a rhythm check before delivering (texts of 300+ words, not short news): if fewer than one sentence in five is over 40 words, join consecutive sentences that carry one idea, without passing about 70 words.
+
+### Result (same 10 texts, fresh sessions)
+
+| | before | 0.4 | 0.5 | human |
+|---|---|---|---|---|
+| Phrase flags per text | 2.6 | 0.2 | 0.0 | |
+| Sentences over 40 words | 14% | 14% | 26% | 25% |
+| Sentence length | 25 | 26 | 30 | 32 |
+| Sentence-length variation | 0.36 | 0.41 | 0.44 | 0.50 |
+
+Longest sentence across the ten rewrites: 61 words; none over 70. No rewrite added a number or Latin-script word.
 
 ## 0.4.0 (2026-12-02)
 

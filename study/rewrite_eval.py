@@ -32,9 +32,13 @@ def latin(t: str) -> set[str]:
 
 
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dir", default="skill_test", help="folder under corpus/ with the rewrites")
+    args = ap.parse_args()
     corpus = ROOT / "corpus"
     rows = []
-    for out in sorted((corpus / "skill_test").glob("*__*.txt")):
+    for out in sorted((corpus / args.dir).glob("*__*.txt")):
         model, topic = out.stem.split("__")
         src = next((corpus / "ai" / model).glob(f"*/{topic}.txt"))
         b, a = src.read_text(encoding="utf-8"), out.read_text(encoding="utf-8")
