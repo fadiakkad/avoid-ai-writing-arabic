@@ -1,0 +1,33 @@
+name: False positive / إنذار خاطئ
+description: The skill or detector flagged text that a person wrote.
+labels: ["false positive"]
+body:
+  - type: input
+    id: phrase
+    attributes:
+      label: Flagged phrase or check / العبارة أو الفحص
+      placeholder: "e.g. غير أن, or the rhythm check «لا جمل طويلة»"
+    validations:
+      required: true
+  - type: textarea
+    id: sentence
+    attributes:
+      label: The sentence (not the whole text) / الجملة
+      description: Quote only the sentence that was flagged.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source link and date / الرابط والتاريخ
+      description: Where the text was published, and when. Texts from before 2022 help most.
+  - type: dropdown
+    id: genre
+    attributes:
+      label: Genre / النوع
+      options: [news, report, opinion, marketing, academic, social media, other]
+  - type: input
+    id: version
+    attributes:
+      label: Version / النسخة
+      placeholder: "0.5.0"

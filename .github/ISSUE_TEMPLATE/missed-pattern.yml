@@ -1,0 +1,21 @@
+name: Missed pattern / نمط فائت
+description: AI-written Arabic has a habit the skill does not catch.
+labels: ["missed pattern"]
+body:
+  - type: textarea
+    id: pattern
+    attributes:
+      label: The pattern / النمط
+      description: Describe it and give two or three short examples.
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model(s) / النموذج
+      placeholder: "GPT, Claude, Gemini, DeepSeek..."
+  - type: textarea
+    id: human
+    attributes:
+      label: Do human writers use it? / هل يكتبه البشر؟
+      description: If you know, say how common it is in human Arabic writing. A phrase people use as often as the models will not be added.

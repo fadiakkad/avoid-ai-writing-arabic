@@ -1,0 +1,32 @@
+name: Bad rewrite / إعادة كتابة سيئة
+description: The rewrite changed the meaning, added a fact, or reads worse.
+labels: ["rewrite"]
+body:
+  - type: textarea
+    id: before
+    attributes:
+      label: Before (the part that matters) / قبل
+    validations:
+      required: true
+  - type: textarea
+    id: after
+    attributes:
+      label: After / بعد
+    validations:
+      required: true
+  - type: checkboxes
+    id: problem
+    attributes:
+      label: What went wrong / المشكلة
+      options:
+        - label: Changed the meaning / غيّرت المعنى
+        - label: Added a fact, number or name / أضافت معلومة
+        - label: Awkward or unnatural Arabic / عربية ركيكة
+        - label: Added dialect to formal text / أدخلت عامية
+        - label: Sentences too long or too short / طول الجمل
+        - label: Other / غير ذلك
+  - type: input
+    id: host
+    attributes:
+      label: Tool and version / الأداة والنسخة
+      placeholder: "Claude Code, 0.5.0"
