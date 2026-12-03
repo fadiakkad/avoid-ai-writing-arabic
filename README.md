@@ -1,6 +1,8 @@
 # avoid-ai-writing-arabic
 
-**English:** An Arabic adaptation of [conorbronsdon/avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing). It is an agent skill that audits and rewrites Arabic text to remove AI writing patterns. It currently covers Modern Standard Arabic (MSA); dialects are planned. Unlike a translation of the English rules, its MSA phrase tables were checked against a corpus of pre-2022 human Arabic texts and texts from three models on the same topics. The sample is small and the results are preliminary. Findings are signals, not proof of authorship.
+**English:** An Arabic adaptation of [conorbronsdon/avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing). It is an agent skill for Claude Code, Cursor, Codex and other tools that audits and rewrites Arabic text to remove AI writing patterns (sometimes called an "Arabic AI humanizer"). It currently covers Modern Standard Arabic (MSA); dialects are planned. Unlike a translation of the English rules, its MSA phrase tables were checked against a corpus of pre-2022 human Arabic texts and texts from three models (GPT, Claude, DeepSeek) on the same topics. The sample is small and the results are preliminary. Findings are signals, not proof of authorship.
+
+**What we found:** most lists of "Arabic AI phrases" that circulate online are translated from English lists and were never measured. On our corpus, none of the three models wrote the famous ones (دعونا نستكشف، في عالمنا المتسارع), and words like يُعدّ، بالإضافة إلى ذلك، حيث and تم were used *more* by human journalists than by the models. The strongest signal is rhythm: human Arabic writers join ideas into long sentences (a quarter of their sentences pass 40 words), while the models write medium, evenly sized ones (4%). See the [FAQ (Arabic)](#أسئلة-شائعة) and [`study/`](study/README.md).
 
 <div dir="rtl">
 
@@ -24,6 +26,7 @@
 - [كيف بنينا قوائم العبارات](#كيف-بنينا-قوائم-العبارات)
 - [هل المهارة تحسّن النص؟](#هل-المهارة-تحسّن-النص)
 - [ملفات المشروع](#ملفات-المشروع)
+- [أسئلة شائعة](#أسئلة-شائعة)
 - [المساهمة](#المساهمة)
 - [المصادر والشكر](#المصادر-والشكر)
 - [الترخيص](#الترخيص)
@@ -252,9 +255,29 @@ assets/                     README demo image and its generator
 </div>
 <div dir="rtl">
 
+## أسئلة شائعة
+
+**كيف أجعل النص العربي المكتوب بالذكاء الاصطناعي يبدو بشرياً؟**
+احذف المقدمات والخواتيم الجاهزة وجمل المحادثة، وقلّل أسلوب "يزن ولا يحسم" (غير أن، وفي المقابل، ما إذا كانت)، وصِل الجمل التي تحمل فكرة واحدة بالواو والفاء والفاصلة بدل أن تقطّعها. هذا ما تفعله المهارة في طريقة rewrite، دون أن تضيف معلومات من عندها.
+
+**ما العبارات التي يكثر منها ChatGPT في العربية؟**
+في قياسنا: غير أن، وفي المقابل، بدلاً من، ما إذا كانت، التوازن بين، بشأن. القائمة كاملة في [`phrases.md`](references/varieties/msa/phrases.md). أما العبارات المشهورة في القوائم المنتشرة، مثل "دعونا نستكشف" و"في عالمنا المتسارع"، فلم يكتبها أيٌّ من النماذج الثلاثة في نصوصنا.
+
+**لماذا لا تعدّون "يُعدّ" و"بالإضافة إلى ذلك" و"تم" علامات على الذكاء الاصطناعي؟**
+لأن الصحفيين العرب في نصوص من قبل 2022 كتبوها أكثر من النماذج. أغلب القوائم المنتشرة مترجمة من قوائم إنجليزية ولم يقسها أحد على نصوص عربية، ولو اعتمدناها لاتهمنا كتّاباً حقيقيين.
+
+**هل هي أداة لتجاوز Turnitin وأدوات الكشف؟**
+لا. الهدف نص أوضح وأدق، لا نص يخدع أداة. والمهارة لا تعطي نسبة، ولا تصلح للحكم على طالب أو موظف.
+
+**هل تعمل مع ChatGPT؟**
+صُمّمت لأدوات تدعم ملفات SKILL.md (Claude Code وCursor وCodex). في ChatGPT يمكنك لصق `SKILL.md` مع `references/core.md` وملفّي الفصحى في تعليمات المشروع، لكننا لم نختبرها هناك.
+
+**هل تدعم العامية؟**
+ليس بعد. إذا أعطيتها نصاً عامياً، تطبّق القواعد العامة فقط ولا تحوّله إلى فصحى. المصرية والشامية في الخطة.
+
 ## المساهمة
 
-نحتاج خصوصاً إلى:
+التفاصيل في [CONTRIBUTING.md](CONTRIBUTING.md). نحتاج خصوصاً إلى:
 
 - **قارئ عربي يراجع القوائم:** هل في `phrases.md` عبارة تعدّها المهارة مشكلة، وأنت تكتبها عادةً؟
 - **من يضيف لهجة:** الخطوات في [`references/varieties/README.md`](references/varieties/README.md). كل لهجة تحتاج قوائمها الخاصة، ونصوصاً بشرية من قبل 2022 لاختبارها.
